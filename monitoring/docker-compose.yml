@@ -1,0 +1,46 @@
+# =============================================================================
+# SAPIENS + Uptime Kuma — stack de monitoramento
+#
+# Uso (a partir da raiz do repositório):
+#   docker compose -f monitoring/docker-compose.yml up -d --build
+#   python monitoring/provision_uptime_kuma.py      # cria monitores + dashboard
+#
+# SAPIENS:      http://localhost:5000
+# Uptime Kuma:  http://localhost:3001  (dashboard público em /status/sapiens)
+# =============================================================================
+
+services:
+  sapiens:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: sapiens
+    restart: unless-stopped
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      SAPIENS_DB_PATH: /app/data/sapiens.db
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - sapiens-data:/app/data
+      - sapiens-uploads:/app/uploads
+
+  uptime-kuma:
+    # Fixado na série 1.x: a API usada pelo script de provisionamento
+    # (uptime-kuma-api) é compatível com a 1.23.
+    image: louislam/uptime-kuma:1
+    container_name: uptime-kuma
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - uptime-kuma-data:/app/data
+    depends_on:
+      - sapiens
+
+volumes:
+  sapiens-data:
+  sapiens-uploads:
+  uptime-kuma-data:

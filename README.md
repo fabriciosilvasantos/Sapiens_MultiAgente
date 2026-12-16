@@ -217,6 +217,10 @@ O painel `/status` exibe em tempo real:
 - Total de análises realizadas / concluídas / com erro
 - Taxa de sucesso histórica
 
+Para monitorar a disponibilidade de fora do servidor, há um dashboard com **Uptime Kuma**
+(SAPIENS, OpenRouter, INEP, IBGE, MEC e CAPES) com alertas, em [`monitoring/`](monitoring/README.md).
+O endpoint público `/healthz` serve para esses monitores e para o health check do Docker.
+
 ---
 
 ## Perguntas frequentes

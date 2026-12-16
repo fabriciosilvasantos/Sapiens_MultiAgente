@@ -231,7 +231,7 @@ class SapiensWebInterface:
         self._setup_template_filters(app)
         self._setup_auth_routes(app)
         self._setup_page_routes(app, limiter)
-        self._setup_system_routes(app)
+        self._setup_system_routes(app, limiter)
         self._setup_config_routes(app)
         self._setup_api_v1_routes(app)
 
@@ -346,7 +346,47 @@ class SapiensWebInterface:
     # Setup de rotas — Sistema e monitoramento
     # ------------------------------------------------------------------
 
-    def _setup_system_routes(self, app):
+    def _setup_system_routes(self, app, limiter=None):
+        def healthz():
+            """Health check público para monitores externos (Uptime Kuma, Docker).
+            ---
+            tags:
+              - Sistema
+            description: >
+              Não exige login nem expõe dados de análises. Retorna 200 com
+              status "ok" quando banco e uploads estão acessíveis e 503 com
+              status "degradado" caso contrário.
+            responses:
+              200:
+                description: Sistema saudável
+              503:
+                description: Banco de dados ou pasta de uploads indisponível
+            """
+            import sqlite3 as _sqlite3
+
+            db_ok = False
+            try:
+                with _sqlite3.connect(DB_PATH, timeout=2) as conn:
+                    conn.execute("SELECT 1 FROM analises LIMIT 1")
+                db_ok = True
+            except Exception:
+                logger.warning("healthz: banco de dados indisponível", exc_info=True)
+
+            upload_ok = os.path.isdir(app.config.get('UPLOAD_FOLDER', 'uploads'))
+            saudavel = db_ok and upload_ok
+            payload = {
+                'status': 'ok' if saudavel else 'degradado',
+                'banco_dados': 'ok' if db_ok else 'erro',
+                'uploads': 'ok' if upload_ok else 'erro',
+                'timestamp': datetime.now().isoformat(),
+            }
+            return jsonify(payload), (200 if saudavel else 503)
+
+        # Monitores consultam a cada 30–60s: fora do rate limit padrão
+        if limiter is not None:
+            healthz = limiter.exempt(healthz)
+        app.add_url_rule('/healthz', 'healthz', healthz)
+
         @app.route('/status')
         @app.route('/api/health')
         @login_required
