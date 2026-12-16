@@ -44,7 +44,7 @@ COPY src/ src/
 COPY pyproject.toml ./
 
 # Cria diretórios necessários em runtime
-RUN mkdir -p uploads logs
+RUN mkdir -p uploads logs data
 
 # Usuário não-root para segurança
 RUN useradd -m -u 1001 sapiens && chown -R sapiens:sapiens /app
@@ -62,7 +62,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
 EXPOSE 5000
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:5000/api/health')"
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:5000/healthz')"
 
 CMD ["python", "-c", \
      "from Sapiens_MultiAgente.web.app import SapiensWebInterface; \

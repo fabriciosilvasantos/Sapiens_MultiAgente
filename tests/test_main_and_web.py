@@ -161,6 +161,32 @@ class TestWebRotasAutenticadas:
         resp = client.get('/sobre')
         assert resp.status_code == 200
 
+    def test_healthz_publico_sem_login(self, client):
+        resp = client.get('/healthz', follow_redirects=False)
+        assert resp.status_code == 200
+        data = resp.get_json()
+        assert data['status'] == 'ok'
+        assert data['banco_dados'] == 'ok'
+        assert data['uploads'] == 'ok'
+
+    def test_healthz_nao_expoe_dados_de_analises(self, client):
+        data = client.get('/healthz').get_json()
+        assert set(data) == {'status', 'banco_dados', 'uploads', 'timestamp'}
+
+    def test_healthz_retorna_503_com_banco_indisponivel(self, client, tmp_path):
+        inexistente = str(tmp_path / 'nao_existe' / 'db.sqlite')
+        with patch('Sapiens_MultiAgente.web.app.DB_PATH', inexistente):
+            resp = client.get('/healthz')
+        assert resp.status_code == 503
+        data = resp.get_json()
+        assert data['status'] == 'degradado'
+        assert data['banco_dados'] == 'erro'
+
+    def test_healthz_isento_do_rate_limit(self, client):
+        # limite padrão é 50/min; um monitor não pode ser bloqueado
+        codes = {client.get('/healthz').status_code for _ in range(60)}
+        assert codes == {200}
+
     def test_health_check_sem_login_redireciona(self, client):
         resp = client.get('/api/health', follow_redirects=False)
         assert resp.status_code == 302
